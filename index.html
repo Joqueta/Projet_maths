@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fluid 3D</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0a0a0f;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        #info {
+            position: fixed;
+            top: 16px;
+            left: 16px;
+            color: rgba(255, 255, 255, 0.4);
+            font: 13px/1.8 monospace;
+            pointer-events: none;
+            user-select: none;
+            z-index: 1001;
+        }
+
+        #stats {
+            color: rgba(100, 200, 255, 0.6);
+        }
+
+        #controls {
+            position: fixed;
+            top: 120px;
+            left: 16px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 12px;
+            border-radius: 4px;
+            color: rgba(255, 255, 255, 0.8);
+            font: 12px monospace;
+            width: 240px;
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(100, 200, 255, 0.3);
+            z-index: 1002;
+            pointer-events: auto;
+        }
+
+        .control-group {
+            margin-bottom: 12px;
+        }
+
+        .control-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 4px;
+            font-size: 11px;
+        }
+
+        .control-label-name {
+            color: rgba(100, 200, 255, 0.8);
+        }
+
+        .control-value {
+            color: rgba(255, 200, 100, 0.8);
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 4px;
+            border-radius: 2px;
+            background: rgba(100, 200, 255, 0.2);
+            outline: none;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: rgba(100, 200, 255, 0.8);
+            cursor: pointer;
+            box-shadow: 0 0 4px rgba(100, 200, 255, 0.6);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: rgba(100, 200, 255, 0.8);
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 0 4px rgba(100, 200, 255, 0.6);
+        }
+    </style>
+    <!-- KaTeX pour rendu propre des formules mathématiques -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
+
+    <style>
+        /* Compact math card (badge) with expandable content */
+        #mathCard {
+            position: fixed;
+            top: 16px;
+            right: 16px;
+            width: 48px;
+            height: 48px;
+            background: rgba(34, 51, 85, 0.9);
+            padding: 6px;
+            border-radius: 50%;
+            color: rgba(255, 255, 255, 0.9);
+            font: 13px/1.4 monospace;
+            border: 1px solid rgba(100, 200, 255, 0.2);
+            backdrop-filter: blur(6px);
+            z-index: 1003;
+            pointer-events: auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: width 240ms ease, height 240ms ease, border-radius 240ms ease, padding 240ms ease;
+            overflow: hidden;
+        }
+
+        #mathCard.open {
+            width: 300px;
+            height: auto;
+            padding: 12px;
+            border-radius: 8px;
+            align-items: flex-start;
+            cursor: default;
+        }
+
+        #mathCard .badge {
+            font-weight: 700;
+            color: #78baff;
+            font-size: 14px;
+        }
+
+        #mathCard .content {
+            display: none;
+            margin-left: 6px;
+            width: 100%;
+        }
+
+        #mathCard.open .content {
+            display: block;
+        }
+
+        #mathCard h3 {
+            margin: 0 0 6px 0;
+            font-size: 14px;
+            color: #78baff
+        }
+
+        #mathCard .formula {
+            margin: 6px 0 8px 0
+        }
+
+        #mathCard ul {
+            margin: 6px 0 0 18px
+        }
+
+        #mathCard li {
+            margin-bottom: 6px
+        }
+    </style>
+
+</head>
+
+<body>
+    <div id="info">
+        fluid-3d — SPH simulation
+        <div id="stats"></div>
+    </div>
+    <div id="controls">
+        <div class="control-group">
+            <div class="control-label">
+                <span class="control-label-name">Gravité</span>
+                <span class="control-value" id="gravityValue">9.81</span>
+            </div>
+            <input type="range" id="gravitySlider" min="0" max="30" step="0.1" value="9.81" />
+        </div>
+        <div class="control-group">
+            <div class="control-label">
+                <span class="control-label-name">Friction</span>
+                <span class="control-value" id="frictionValue">0.9975</span>
+            </div>
+            <input type="range" id="frictionSlider" min="0.95" max="0.999" step="0.001" value="0.9975" />
+        </div>
+        <div class="control-group">
+            <div class="control-label">
+                <span class="control-label-name">Balles</span>
+                <span class="control-value" id="ballCountValue">512</span>
+            </div>
+            <input type="range" id="ballCountSlider" min="8" max="2000" step="1" value="512" />
+        </div>
+    </div>
+    <div id="mathCard" title="Afficher les explications mathématiques">
+        <div class="badge">Σ</div>
+        <div class="content" id="mathContent">
+            <h3>Équation (momentum)</h3>
+            <div class="formula">$$\rho\left(\frac{\partial u}{\partial t} + u\cdot\nabla u\right) = -\nabla p + \mu
+                \nabla^{2} u + \rho g$$</div>
+            <div>
+                <strong>Explications rapides :</strong>
+                <ul>
+                    <li><strong>\(\rho\)</strong> : densité du fluide</li>
+                    <li><strong>\(u\)</strong> : vecteur vitesse (champ de vitesse)</li>
+                    <li><strong>\(\partial u/\partial t\)</strong> : accélération locale</li>
+                    <li><strong>\(u\cdot\nabla u\)</strong> : accélération convective (advection)</li>
+                    <li><strong>\(-\nabla p\)</strong> : gradient de pression (force interne)</li>
+                    <li><strong>\(\mu\nabla^{2}u\)</strong> : diffusion visqueuse (viscosité \(\mu\))</li>
+                    <li><strong>\(\rho g\)</strong> : force de masse (par ex. gravité)</li>
+                </ul>
+            </div>
+            <div style="margin-top:8px;font-size:11px;opacity:0.8">Conservation de la quantité de mouvement pour un
+                fluide newtonien.</div>
+        </div>
+    </div>
+
+    <canvas id="app"></canvas>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const card = document.getElementById('mathCard')
+            const content = document.getElementById('mathContent')
+            function renderIfNeeded() {
+                if (typeof renderMathInElement === 'function') {
+                    renderMathInElement(content, {
+                        delimiters: [
+                            { left: '$$', right: '$$', display: true },
+                            { left: '$', right: '$', display: false }
+                        ]
+                    });
+                }
+            }
+
+            // Toggle open/close on click of the badge or card
+            card.addEventListener('click', (e) => {
+                const isOpen = card.classList.toggle('open')
+                if (isOpen) renderIfNeeded()
+            })
+        });
+    </script>
+    <script type="module" src="/src/main.ts"></script>
+</body>
+
+</html>
