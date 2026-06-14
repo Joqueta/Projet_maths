@@ -29,6 +29,7 @@ const DEFAULT_FAST = 0x00eeff
 
 export class FluidRenderer {
     mesh: THREE.InstancedMesh
+    skipColorUpdate = false
 
     // Couleurs courantes — modifiables via setPalette()
     private _slow = new THREE.Color(DEFAULT_SLOW)
